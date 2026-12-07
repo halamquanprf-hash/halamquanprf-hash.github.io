@@ -75,6 +75,9 @@ def photo_size(px_w, px_h, hero):
     return round(w * k, 3), round(h * k, 3)
 
 
+ENTRY = 5.0  # extra floor between the entrance and the first photos, so the walk starts well back from the bench
+
+
 def layout(photos):
     hero = next((p for p in photos if p.get('hero')), None)
     if hero is None and len(photos) >= 3:
@@ -84,7 +87,7 @@ def layout(photos):
     k_left = math.ceil(m / 2) if m else 0
     k_right = m - k_left
     s = min(4.0, max(2.6, 4.0 - max(0, k_left - 4) * 0.175))
-    z_first = -4.5
+    z_first = -4.5 - ENTRY
     z_last = z_first - max(0, k_left - 1) * s
     L = round(-(z_last - 5.5), 3)
     placed = []

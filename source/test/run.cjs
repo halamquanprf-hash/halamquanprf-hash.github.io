@@ -81,6 +81,17 @@ async function desktop(browser) {
   await page.keyboard.up('ArrowUp');
   await wait(600);
   console.log('wall stop', JSON.stringify(await page.evaluate(() => { const c = window.__gallery.controls; return { x: +c.x.toFixed(2), z: +c.z.toFixed(2) }; })));
+  // walk straight at the bench: the visitor should step around it and carry on
+  const bz = JSON.parse(fs.readFileSync(path.join(root, 'gallery.json'), 'utf8')).bench.pos[2];
+  for (const x0 of [0, -0.4]) {
+    await teleport(page, x0, bz + 2.2, 0);
+    await page.keyboard.down('ArrowUp');
+    await wait(6000);
+    await page.keyboard.up('ArrowUp');
+    await wait(500);
+    const r = await page.evaluate(() => { const c = window.__gallery.controls; return { x: +c.x.toFixed(2), z: +c.z.toFixed(2) }; });
+    console.log(`bench from x=${x0}`, JSON.stringify(r), r.z < bz - 0.6 ? 'PASSED the bench' : 'STUCK at the bench');
+  }
   console.log(s.log.join('\n') || 'no console errors');
   await s.ctx.close();
 }
@@ -174,7 +185,9 @@ async function share(browser) {
   await ready(page);
   await page.evaluate(() => window.__gallery.go());
   await page.addStyleTag({ content: '#mark,#hint,#caption,#pad,#pad-hint{display:none!important}' });
-  await teleport(page, 0, -1.0, 0);
+  const gj = JSON.parse(fs.readFileSync(path.join(root, 'gallery.json'), 'utf8'));
+  const firstZ = Math.max(...gj.photos.filter((p) => !p.hero).map((p) => p.pos[2]));
+  await teleport(page, 0, firstZ + 3.5, 0);
   await wait(3000);
   await settle(page, 600);
   await page.screenshot({ path: path.join(root, 'share.jpg'), type: 'jpeg', quality: 86 });

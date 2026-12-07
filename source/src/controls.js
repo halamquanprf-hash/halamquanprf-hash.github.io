@@ -76,13 +76,22 @@ export class Controls {
 
   collide(x, z) {
     const m = 0.45, W = this.room.w, L = this.room.l;
-    x = Math.min(W / 2 - m, Math.max(-W / 2 + m, x));
+    const clampX = (v) => Math.min(W / 2 - m, Math.max(-W / 2 + m, v));
+    x = clampX(x);
     z = Math.min(-m, Math.max(-L + m, z));
     const b = this.bench, hw = b.size[0] / 2 + 0.3, hd = b.size[2] / 2 + 0.3;
-    const dx = x - b.pos[0], dz = z - b.pos[2];
-    if (Math.abs(dx) < hw && Math.abs(dz) < hd) {
-      if (hw - Math.abs(dx) < hd - Math.abs(dz)) x = b.pos[0] + Math.sign(dx || 1) * hw;
-      else z = b.pos[2] + Math.sign(dz || 1) * hd;
+    if (Math.abs(x - b.pos[0]) < hw && Math.abs(z - b.pos[2]) < hd) {
+      const px = this.x - b.pos[0], pz = this.z - b.pos[2];
+      const ax = x - this.x, az = z - this.z;
+      if (Math.abs(pz) >= hd - 1e-6) {
+        // Walking into the long side of the bench: stop at it and step sideways toward the nearer end,
+        // so holding forward carries the visitor around the bench instead of leaving them stuck.
+        const side = Math.abs(px) > 0.05 ? Math.sign(px) : Math.sign(ax) || 1;
+        z = b.pos[2] + Math.sign(pz || 1) * hd;
+        x = clampX(this.x + ax + side * Math.abs(az));
+      } else {
+        x = b.pos[0] + Math.sign(px || 1) * hw;
+      }
     }
     return [x, z];
   }
