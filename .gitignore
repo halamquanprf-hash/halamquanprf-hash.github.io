@@ -1,0 +1,5 @@
+node_modules/
+source/photos_src/
+source/dist/
+source/test/out/
+.DS_Store
