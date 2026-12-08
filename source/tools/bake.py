@@ -48,7 +48,8 @@ ALB = {
     'floor': hexcol(0x2C2C2C) * NOISE_MEAN,
     'ceiling': hexcol(0x3A3B3F),
     'mat': hexcol(0xF3F2EF),
-    'frame': hexcol(0x0C0C0C) * 0.75,
+    'frame': hexcol(0x0C0C0C) * 0.75,           # black metal: track rails, light stems, bench legs
+    'pictureFrame': hexcol(0xE4E2DC),           # white painted picture frames, a shade below the mat
     'wood': hexcol(0x3A2C20),
     'can': hexcol(0x151515) * 0.7,
 }
@@ -76,6 +77,14 @@ def photo_size(px_w, px_h, hero):
 
 
 ENTRY = 5.0  # extra floor between the entrance and the first photos, so the walk starts well back from the bench
+GAP = 1.15   # bare wall between neighbouring frames, metres
+
+
+def frame_dims(p, is_hero):
+    """Print size, mat, frame width and the outer size of the framed print."""
+    pw, ph = photo_size(p['w'], p['h'], is_hero)
+    mat, fw = (0.2, 0.045) if is_hero else (0.12, 0.032)
+    return pw, ph, mat, fw, pw + 2 * mat + 2 * fw, ph + 2 * mat + 2 * fw
 
 
 def layout(photos):
@@ -86,16 +95,29 @@ def layout(photos):
     m = len(regs)
     k_left = math.ceil(m / 2) if m else 0
     k_right = m - k_left
-    s = min(4.0, max(2.6, 4.0 - max(0, k_left - 4) * 0.175))
+    # A few photos get generous spacing; a full room packs them closer. Horizontal prints are wider,
+    # so neighbours are spaced by their actual frame widths, never closer than GAP of bare wall.
+    loose = min(4.0, max(0.0, 4.0 - max(0, k_left - 4) * 0.35))
+    outer_w = [frame_dims(p, False)[4] for p in regs]
+
+    def pitch(a, b):
+        return max(loose, (outer_w[a] + outer_w[b]) / 2 + GAP)
+
     z_first = -4.5 - ENTRY
-    z_last = z_first - max(0, k_left - 1) * s
+    left_z = [z_first]
+    for i in range(1, k_left):
+        left_z.append(left_z[-1] - pitch(i - 1, i))
+    z_last = left_z[-1] if k_left else z_first
+    right_z = []
+    for j in range(k_right):
+        idx = k_left + j
+        right_z.append(z_last if j == 0 else right_z[-1] + pitch(idx - 1, idx))
     L = round(-(z_last - 5.5), 3)
     placed = []
 
     def put(p, wall, along, cy=1.55):
         is_hero = wall == 'end'
-        pw, ph = photo_size(p['w'], p['h'], is_hero)
-        mat, fw = (0.2, 0.04) if is_hero else (0.12, 0.028)
+        pw, ph, mat, fw, _, _ = frame_dims(p, is_hero)
         if wall == 'left':
             pos, n = [-W / 2, cy, along], [1, 0, 0]
         elif wall == 'right':
@@ -105,9 +127,9 @@ def layout(photos):
         placed.append(dict(p, wall=wall, pos=pos, normal=n, size=[pw, ph], mat=mat, frame=fw, hero=is_hero))
 
     for i in range(k_left):
-        put(regs[i], 'left', z_first - i * s)
+        put(regs[i], 'left', round(left_z[i], 3))
     for j in range(k_right):
-        put(regs[k_left + j], 'right', z_first - (k_left - 1 - j) * s)
+        put(regs[k_left + j], 'right', round(right_z[j], 3))
     if hero is not None:
         put(hero, 'end', 0.0, cy=1.75)
 
@@ -119,8 +141,12 @@ def layout(photos):
         lp = c + n * out
         lp[1] = FIX_Y
         tp = c + np.array([0, -0.08, 0])
+        # widen the beam for wide (horizontal, panoramic) frames so the pool of light still holds the whole frame
+        half_w = p['size'][0] / 2 + p['mat'] + p['frame']
+        reach = math.atan(half_w / np.linalg.norm(tp - lp))
+        a = max(0.37, reach / 0.95) if p['hero'] else max(0.3, reach / 0.72)
         lights.append(dict(p=lp.round(4).tolist(), t=tp.round(4).tolist(), i=(120 if p['hero'] else 34) * LI,
-                           a=0.37 if p['hero'] else 0.3, pen=0.85, fixture=True))
+                           a=round(min(a, 0.6), 4), pen=0.85, fixture=True))
     lights.append(dict(p=[0, FIX_Y, -2.2], t=[0, 2.05, 0], i=75 * LI, a=0.5, pen=0.9, fixture=True))
     zb = round((z_first + z_last) / 2, 3) if k_left else -L / 2
     lights.append(dict(p=[0, FIX_Y, zb], t=[0, 0, zb], i=20 * LI, a=0.42, pen=0.95, fixture=True))

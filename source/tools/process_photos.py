@@ -32,6 +32,7 @@ def parse_name(stem):
     order, rest = (int(m.group(1)), m.group(2)) if m else (None, stem)
     parts = re.split(r'\s+[-–—]\s+', rest, maxsplit=1)
     title = parts[0].strip() or stem
+    title = title[:1].upper() + title[1:]          # wall labels start with a capital, the rest stays as written
     sub = parts[1].strip() if len(parts) > 1 else ''
     return order, title, sub
 

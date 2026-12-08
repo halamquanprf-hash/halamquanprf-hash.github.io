@@ -87,14 +87,17 @@ export function buildRoom({ g, site, renderer, scene, roomTextures, photoSet }) 
     const depth = 0.04, fw = p.frame;
     const ow = pw + 2 * p.mat, oh = ph + 2 * p.mat;
 
-    mats.push(colorize(placed(new THREE.BoxGeometry(ow, oh, depth, 6, 6, 1).translate(0, 0, depth / 2 + 0.004), m), shade, alb.mat));
+    mats.push(colorize(placed(new THREE.BoxGeometry(ow, oh, depth, 8, 8, 1).translate(0, 0, depth / 2 + 0.004), m), shade, alb.mat));
+    // White frame. The bars are cut into short pieces so the spotlight's fall-off shows along them.
+    const segs = (len) => Math.max(4, Math.ceil(len / 0.1));
+    const fd = depth + 0.008, fz = depth / 2 + 0.006;
     const bars = [
-      new THREE.BoxGeometry(ow + 2 * fw, fw, depth + 0.008).translate(0, oh / 2 + fw / 2, depth / 2 + 0.006),
-      new THREE.BoxGeometry(ow + 2 * fw, fw, depth + 0.008).translate(0, -oh / 2 - fw / 2, depth / 2 + 0.006),
-      new THREE.BoxGeometry(fw, oh, depth + 0.008).translate(-ow / 2 - fw / 2, 0, depth / 2 + 0.006),
-      new THREE.BoxGeometry(fw, oh, depth + 0.008).translate(ow / 2 + fw / 2, 0, depth / 2 + 0.006),
+      new THREE.BoxGeometry(ow + 2 * fw, fw, fd, segs(ow + 2 * fw), 1, 1).translate(0, oh / 2 + fw / 2, fz),
+      new THREE.BoxGeometry(ow + 2 * fw, fw, fd, segs(ow + 2 * fw), 1, 1).translate(0, -oh / 2 - fw / 2, fz),
+      new THREE.BoxGeometry(fw, oh, fd, 1, segs(oh), 1).translate(-ow / 2 - fw / 2, 0, fz),
+      new THREE.BoxGeometry(fw, oh, fd, 1, segs(oh), 1).translate(ow / 2 + fw / 2, 0, fz),
     ];
-    for (const b of bars) props.push(colorize(placed(b, m), shade, alb.frame));
+    for (const b of bars) props.push(colorize(placed(b, m), shade, alb.pictureFrame || alb.frame));
 
     const photo = new THREE.Mesh(placed(new THREE.PlaneGeometry(pw, ph).translate(0, 0, depth + 0.0055), m), photoMaterial(p.grey));
     photo.name = p.id;

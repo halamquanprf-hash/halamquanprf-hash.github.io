@@ -83,13 +83,18 @@ async function desktop(browser) {
   console.log('wall stop', JSON.stringify(await page.evaluate(() => { const c = window.__gallery.controls; return { x: +c.x.toFixed(2), z: +c.z.toFixed(2) }; })));
   // walk straight at the bench: the visitor should step around it and carry on
   const bz = JSON.parse(fs.readFileSync(path.join(root, 'gallery.json'), 'utf8')).bench.pos[2];
+  // stepped at a fixed 60 frames a second, so a slow software renderer cannot make it look stuck
   for (const x0 of [0, -0.4]) {
-    await teleport(page, x0, bz + 2.2, 0);
-    await page.keyboard.down('ArrowUp');
-    await wait(6000);
-    await page.keyboard.up('ArrowUp');
-    await wait(500);
-    const r = await page.evaluate(() => { const c = window.__gallery.controls; return { x: +c.x.toFixed(2), z: +c.z.toFixed(2) }; });
+    const r = await page.evaluate(([x0, bz]) => {
+      const c = window.__gallery.controls;
+      c.x = x0; c.z = bz + 2.2; c.yaw = 0; c.v = 0; c.w = 0; c.apply();
+      c.held = { f: 1, b: 0, l: 0, r: 0 };
+      for (let i = 0; i < 400; i++) c.update(1 / 60);
+      c.release();
+      for (let i = 0; i < 120; i++) c.update(1 / 60);
+      window.__gallery.render();
+      return { x: +c.x.toFixed(2), z: +c.z.toFixed(2) };
+    }, [x0, bz]);
     console.log(`bench from x=${x0}`, JSON.stringify(r), r.z < bz - 0.6 ? 'PASSED the bench' : 'STUCK at the bench');
   }
   console.log(s.log.join('\n') || 'no console errors');
@@ -116,6 +121,11 @@ async function views(browser) {
     ['v7-bench', -2.6, g.bench.pos[2] + 3.2, -0.62],
     ['v8-long', 2.5, -2.2, 0.32],
   ];
+  const tall = g.photos.find((p) => !p.hero && p.wall === 'left' && p.size[1] > p.size[0]);
+  const wide = g.photos.filter((p) => !p.hero && p.wall === 'right').sort((a, b) => b.size[0] / b.size[1] - a.size[0] / a.size[1])[0];
+  if (tall) shots.push(['v9-tall-close', -1.7, tall.pos[2], Math.PI / 2]);
+  if (wide) shots.push(['v10-wide-close', 1.7, wide.pos[2], -Math.PI / 2]);
+  shots.push(['v11-mid', 0, (g.bench.pos[2] - 6), 0.0]);
   for (const [name, x, z, yaw] of shots) {
     await teleport(page, x, z, yaw);
     await wait(2600);
