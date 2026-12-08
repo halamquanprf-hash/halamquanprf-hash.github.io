@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE_ITEMS = ['src', 'tools', 'site.json', 'package.json', 'package-lock.json', 'README.md']
 README = """# {heading}
 
-A walk-through gallery of black-and-white photographs by {name}. Open {where} and walk the room with the arrow keys, or the on-screen arrows on a phone.{insta}
+A walk-through gallery of photographs by {name}. Open {where} and walk the room with the arrow keys, or the on-screen arrows on a phone.{insta}
 
 The published site is the repository root. `source/` holds what builds it: `source/README.md` has the steps.
 Original photo files are kept offline; only resized web copies are published.

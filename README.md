@@ -1,6 +1,6 @@
 # Ha Lam Quan
 
-A walk-through gallery of black-and-white photographs by Ha Lam Quan. Open https://halamquanprf-hash.github.io and walk the room with the arrow keys, or the on-screen arrows on a phone.
+A walk-through gallery of photographs by Ha Lam Quan. Open https://halamquanprf-hash.github.io and walk the room with the arrow keys, or the on-screen arrows on a phone.
 
 Instagram: [@hlq_photos](https://www.instagram.com/hlq_photos/)
 

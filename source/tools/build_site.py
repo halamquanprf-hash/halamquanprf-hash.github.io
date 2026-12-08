@@ -42,6 +42,7 @@ def main():
         'name_line': f'<p class="name">{esc(site.get("name"))}</p>\n' if (site.get('title') or '').strip() else '',
         'heading': esc((site.get('title') or '').strip() or site.get('name')),
         'subtitle': esc(site.get('subtitle')),
+        'sub_line': f'<p class="sub">{esc(site.get("subtitle"))}</p>' if (site.get('subtitle') or '').strip() else '',
         'instagram_html': insta,
         'site_json': json.dumps(public, ensure_ascii=False).replace('</', '<\\/'),
     }
