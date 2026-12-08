@@ -77,7 +77,7 @@ def photo_size(px_w, px_h, hero):
 
 
 ENTRY = 5.0  # extra floor between the entrance and the first photos, so the walk starts well back from the bench
-GAP = 1.15   # bare wall between neighbouring frames, metres
+GAP = 2.0    # bare wall between neighbouring frames, metres (was 1.15; Quan asked for more space)
 
 
 def frame_dims(p, is_hero):
