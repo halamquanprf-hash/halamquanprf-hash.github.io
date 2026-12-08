@@ -32,7 +32,9 @@ def main():
     insta = ''
     if handle:
         insta = f'Instagram <a href="{esc(url)}" rel="me">{esc(handle)}</a>' if url else f'Instagram {esc(handle)}'
-    public = {k: site.get(k, '') for k in ('name', 'title', 'subtitle', 'instagram')}
+    public = {k: site.get(k, '') for k in ('name', 'title', 'subtitle', 'instagram', 'music')}
+    if site.get('music') and not (DIST / site['music']).is_file():
+        print('warning: no music file at', DIST / site['music'], '(run tools/process_music.py)')
     values = {
         'page_title': esc(site.get('pageTitle') or f"{site.get('name', '')} · {site.get('title', '')}"),
         'description': esc(site.get('description', '')),
@@ -44,6 +46,7 @@ def main():
         'subtitle': esc(site.get('subtitle')),
         'sub_line': f'<p class="sub">{esc(site.get("subtitle"))}</p>' if (site.get('subtitle') or '').strip() else '',
         'instagram_html': insta,
+        'music_credit': esc(site.get('musicCredit', '')),
         'site_json': json.dumps(public, ensure_ascii=False).replace('</', '<\\/'),
     }
     tpl = (ROOT / 'src' / 'page.html').read_text()

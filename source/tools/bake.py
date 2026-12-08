@@ -7,6 +7,8 @@ Writes <dist>/gallery.json and <dist>/assets/room/*.jpg.
 The lighting model is the same as three.js (r170) MeshStandardMaterial with SpotLights
 (decay 2) and a HemisphereLight, followed by three.js ACES Filmic tone mapping, so the
 baked room matches the concept renders while phones only have to draw textures.
+Each print has its own picture lamp: a hooded line of light on an arm above the frame,
+baked here with the shadow the frame casts on the wall, and repeated in src/light.js.
 """
 import json, math, sys
 from pathlib import Path
@@ -52,7 +54,20 @@ ALB = {
     'pictureFrame': hexcol(0xE4E2DC),           # white painted picture frames, a shade below the mat
     'wood': hexcol(0x3A2C20),
     'can': hexcol(0x151515) * 0.7,
+    'lamp': hexcol(0x2A2A2A),                   # satin black picture lamps: hood, arm, wall plate
 }
+
+# Picture lamps. off: hood centre out from the wall; lift: hood centre above the frame top;
+# length is a share of the frame width within [len_min, len_max]. Light leaves the hood as a broad
+# wash aimed at the middle of the print (Iw, cosine power pw) plus a narrower throw aimed low on
+# the print (It, pt, tb = aim height as a share of the frame height from its bottom edge), which
+# keeps the bottom of the mat from falling into shadow under a light this close.
+LAMP = dict(off=0.30, lift=0.15, len_k=0.62, len_min=0.34, len_max=0.8, Iw=20.0, pw=1.0, It=16.0, pt=10.0, tb=0.25, r=3.5)
+LAMP_HERO = dict(off=0.42, lift=0.20, len_k=0.62, len_min=1.0, len_max=1.6, Iw=48.0, pw=1.0, It=56.0, pt=10.0, tb=0.25, r=4.5)
+HOOD_FADE = 0.012            # the hood's lower lip: the beam ends just past the ray that grazes the frame's bottom front edge
+HOOD_TOP = 0.15              # soft upper edge: no light above the hood
+LAMP_STEP = 0.06             # metres between the points that stand in for the line of light
+FRAME_DEPTH = 0.05           # how far the framed print stands off the wall, for its shadow
 
 ACES_IN = np.array([[0.59719, 0.35458, 0.04823], [0.07600, 0.90834, 0.01566], [0.02840, 0.13383, 0.83777]])
 ACES_OUT = np.array([[1.60475, -0.53108, -0.07367], [-0.10208, 1.10813, -0.00605], [-0.00327, -0.07276, 1.07602]])
@@ -133,25 +148,90 @@ def layout(photos):
     if hero is not None:
         put(hero, 'end', 0.0, cy=1.75)
 
+    lamps = [picture_lamp(p) for p in placed]
     lights = []
-    for p in placed:
-        n = np.array(p['normal'], float)
-        c = np.array(p['pos'], float)
-        out = 2.6 if p['hero'] else 1.55
-        lp = c + n * out
-        lp[1] = FIX_Y
-        tp = c + np.array([0, -0.08, 0])
-        # widen the beam for wide (horizontal, panoramic) frames so the pool of light still holds the whole frame
-        half_w = p['size'][0] / 2 + p['mat'] + p['frame']
-        reach = math.atan(half_w / np.linalg.norm(tp - lp))
-        a = max(0.37, reach / 0.95) if p['hero'] else max(0.3, reach / 0.72)
-        lights.append(dict(p=lp.round(4).tolist(), t=tp.round(4).tolist(), i=(120 if p['hero'] else 34) * LI,
-                           a=round(min(a, 0.6), 4), pen=0.85, fixture=True))
     lights.append(dict(p=[0, FIX_Y, -2.2], t=[0, 2.05, 0], i=75 * LI, a=0.5, pen=0.9, fixture=True))
     zb = round((z_first + z_last) / 2, 3) if k_left else -L / 2
     lights.append(dict(p=[0, FIX_Y, zb], t=[0, 0, zb], i=20 * LI, a=0.42, pen=0.95, fixture=True))
     bench = dict(pos=[0, 0, zb], size=[2.0, 0.45, 0.55])
-    return placed, lights, bench, L
+    return placed, lights, lamps, bench, L
+
+
+def outer_size(p):
+    return p['size'][0] + 2 * p['mat'] + 2 * p['frame'], p['size'][1] + 2 * p['mat'] + 2 * p['frame']
+
+
+def picture_lamp(p):
+    cfg = LAMP_HERO if p['hero'] else LAMP
+    n = np.array(p['normal'], float)
+    along = np.array([n[2], 0.0, -n[0]])
+    c = np.array(p['pos'], float)
+    ow, oh = outer_size(p)
+    length = min(max(cfg['len_k'] * ow, cfg['len_min']), cfg['len_max'])
+    hc = c + n * cfg['off']
+    hc[1] = c[1] + oh / 2 + cfg['lift']
+    k = max(3, math.ceil(length / LAMP_STEP))
+    samples = [hc + along * (-length / 2 + length * (i + 0.5) / k) for i in range(k)]
+
+    def axis_to(y):
+        v = -n * cfg['off'] + np.array([0.0, y - hc[1], 0.0])
+        return (v / np.linalg.norm(v)).round(5).tolist()
+
+    comps = [axis_to(c[1]) + [round(cfg['Iw'] / k, 5), cfg['pw']],
+             axis_to(c[1] - oh / 2 + cfg['tb'] * oh) + [round(cfg['It'] / k, 5), cfg['pt']]]
+    # Like a well-made picture light, the beam ends at the bottom of the frame. The ray that grazes the
+    # frame's bottom front edge also marks the end of the frame's shadow on the wall; steeper rays fade
+    # out, so the wall below the shadow and the floor stay dark while the whole frame stays lit.
+    reach = cfg['off'] - FRAME_DEPTH
+    c_edge = -reach / math.hypot(reach, hc[1] - (c[1] - oh / 2))
+    hood = [round(c_edge, 5), round(c_edge + HOOD_FADE, 5), HOOD_TOP]
+    return dict(photo=p['id'], c=hc.round(4).tolist(), n=n.tolist(), along=along.tolist(), len=round(length, 4),
+                off=cfg['off'], s=[s.round(4).tolist() for s in samples], comps=comps, r=cfg['r'], hood=hood)
+
+
+def frame_visibility(P, s, p):
+    """1 where the straight path from P (on the wall) to the light point s misses the framed print p."""
+    n = np.array(p['normal'], float)
+    along = np.array([n[2], 0.0, -n[0]])
+    c = np.array(p['pos'], float)
+    ow, oh = outer_size(p)
+    s = np.asarray(s, float)
+    depth_s = float(np.dot(s - c, n))
+    lo = np.zeros(P.shape[:-1])
+    hi = np.full(P.shape[:-1], FRAME_DEPTH)
+    for e, half in ((along, ow / 2), (np.array([0.0, 1.0, 0.0]), oh / 2)):
+        a = (P - c) @ e
+        b = (float(np.dot(s - c, e)) - a) / depth_s
+        flat = np.abs(b) < 1e-9
+        bb = np.where(flat, 1.0, b)
+        t0, t1 = (-half - a) / bb, (half - a) / bb
+        inside = np.abs(a) <= half
+        tmin = np.where(flat, np.where(inside, -np.inf, np.inf), np.minimum(t0, t1))
+        tmax = np.where(flat, np.where(inside, np.inf, -np.inf), np.maximum(t0, t1))
+        lo, hi = np.maximum(lo, tmin), np.minimum(hi, tmax)
+    return (lo > hi).astype(np.float64)
+
+
+def lamp_irradiance(P, N, lamp, frame=None):
+    """Irradiance at points P (...,3) with normal N from one picture lamp; frame casts its shadow if given."""
+    n, al = np.array(lamp['n'], float), np.array(lamp['along'], float)
+    hlo, hhi, hdn = lamp['hood']
+    comps = [(np.array(cp[:3], float), cp[3], cp[4]) for cp in lamp['comps']]
+    lc, r = np.array(lamp['c'], float), lamp['r']
+    fade = np.clip((r - np.linalg.norm(P - lc, axis=-1)) / (0.25 * r), 0, 1)
+    E = np.zeros(P.shape[:-1])
+    for s in lamp['s']:
+        V = P - np.asarray(s, float)
+        dist = np.linalg.norm(V, axis=-1)
+        w = V / dist[..., None]
+        t = np.clip((hhi - w @ n) / (hhi - hlo), 0, 1)
+        hood = t * t * (3 - 2 * t) * np.clip(-w[..., 1] / hdn, 0, 1) * (1 - (w @ al) ** 2)
+        g = sum(i * np.clip(w @ ax, 0, 1) ** pw for ax, i, pw in comps)
+        e = g * hood * np.clip(-(w @ N), 0, 1) / np.maximum(dist ** 2, 0.01)
+        if frame is not None:
+            e = e * frame_visibility(P, s, frame)
+        E += e
+    return E * fade
 
 
 # ---------------------------------------------------------------- lighting
@@ -200,7 +280,7 @@ def encode(rad, path, seed):
     img.save(path, 'JPEG', quality=92, subsampling=0, optimize=True, progressive=True)
 
 
-def bake_quad(name, corners, normal, ppm, kind, lights, photos, bench, out_dir, seed):
+def bake_quad(name, corners, normal, ppm, kind, lights, lamps, photos, bench, out_dir, seed):
     c00, c10, c11, c01 = (np.array(c, float) for c in corners)
     len_u, len_v = np.linalg.norm(c10 - c00), np.linalg.norm(c01 - c00)
     cols, rows = max(8, round(len_u * ppm)), max(8, round(len_v * ppm))
@@ -211,6 +291,23 @@ def bake_quad(name, corners, normal, ppm, kind, lights, photos, bench, out_dir, 
     N = np.array(normal, float)
     alb = ALB[kind]
     rad = radiance(P, N, alb, lights)
+    # picture lamps, each only over the part of the surface it can reach
+    E = np.zeros((rows, cols))
+    eu, ev = (c10 - c00) / len_u, (c01 - c00) / len_v
+    by_id = {p['id']: p for p in photos}
+    for lamp in lamps:
+        lc, r = np.array(lamp['c'], float), lamp['r']
+        if abs(np.dot(lc - c00, N)) > r:
+            continue
+        uc, vc = np.dot(lc - c00, eu), np.dot(lc - c00, ev)
+        j0, j1 = max(0, int((uc - r) / len_u * cols)), min(cols, math.ceil((uc + r) / len_u * cols))
+        i0, i1 = max(0, int((1 - (vc + r) / len_v) * rows)), min(rows, math.ceil((1 - (vc - r) / len_v) * rows))
+        if j0 >= j1 or i0 >= i1:
+            continue
+        p = by_id[lamp['photo']]
+        on_this_wall = kind == 'wall' and np.dot(p['normal'], N) > 0.99 and abs(np.dot(np.array(p['pos']) - c00, N)) < 0.01
+        E[i0:i1, j0:j1] += lamp_irradiance(P[i0:i1, j0:j1], N, lamp, p if on_this_wall else None)
+    rad += E[..., None] * LIGHT_COL * alb / math.pi
     if kind == 'wall':
         shade = np.ones((rows, cols))
         for p in photos:
@@ -222,7 +319,7 @@ def bake_quad(name, corners, normal, ppm, kind, lights, photos, bench, out_dir, 
             cu = np.dot(np.array(p['pos']) - c00, eu)
             cyy = p['pos'][1] - 0.05
             Um, Vm = UU * len_u, P[..., 1]
-            shade *= 1 - 0.55 * soft_rect(Um, Vm, cu - ow / 2, cu + ow / 2, cyy - oh / 2, cyy + oh / 2, 0.05)
+            shade *= 1 - 0.3 * soft_rect(Um, Vm, cu - ow / 2, cu + ow / 2, cyy - oh / 2, cyy + oh / 2, 0.05)
         y = P[..., 1]
         shade *= 1 - 0.18 * np.exp(-y / 0.12)                 # contact darkening at the floor
         shade *= 1 + 0.03 * noise((rows, cols), 0.25 * ppm, seed) + 0.02 * noise((rows, cols), 0.6, seed + 1)
@@ -263,33 +360,33 @@ def main(photo_dir, dist):
     for old in room_dir.glob('*.jpg'):
         old.unlink()
     photos = json.loads((photo_dir / 'photos.json').read_text())
-    placed, lights, bench, L = layout(photos)
+    placed, lights, lamps, bench, L = layout(photos)
     ROOM['l'] = L
     surfaces, seed = [], 100
     for i, (za, zb) in enumerate(segments(0.0, -L, SEG_MAX)):
         surfaces.append(bake_quad(f'left-{i}', [[-W / 2, 0, za], [-W / 2, 0, zb], [-W / 2, H, zb], [-W / 2, H, za]],
-                                  [1, 0, 0], PPM_WALL, 'wall', lights, placed, bench, room_dir, seed)); seed += 10
+                                  [1, 0, 0], PPM_WALL, 'wall', lights, lamps, placed, bench, room_dir, seed)); seed += 10
         surfaces.append(bake_quad(f'right-{i}', [[W / 2, 0, zb], [W / 2, 0, za], [W / 2, H, za], [W / 2, H, zb]],
-                                  [-1, 0, 0], PPM_WALL, 'wall', lights, placed, bench, room_dir, seed)); seed += 10
+                                  [-1, 0, 0], PPM_WALL, 'wall', lights, lamps, placed, bench, room_dir, seed)); seed += 10
     surfaces.append(bake_quad('end', [[-W / 2, 0, -L], [W / 2, 0, -L], [W / 2, H, -L], [-W / 2, H, -L]],
-                              [0, 0, 1], PPM_WALL, 'wall', lights, placed, bench, room_dir, seed)); seed += 10
+                              [0, 0, 1], PPM_WALL, 'wall', lights, lamps, placed, bench, room_dir, seed)); seed += 10
     surfaces.append(bake_quad('entrance', [[W / 2, 0, 0], [-W / 2, 0, 0], [-W / 2, H, 0], [W / 2, H, 0]],
-                              [0, 0, -1], PPM_WALL, 'wall', lights, placed, bench, room_dir, seed)); seed += 10
+                              [0, 0, -1], PPM_WALL, 'wall', lights, lamps, placed, bench, room_dir, seed)); seed += 10
     for i, (za, zb) in enumerate(segments(0.0, -L, 16.0)):
         surfaces.append(bake_quad(f'floor-{i}', [[-W / 2, 0, za], [W / 2, 0, za], [W / 2, 0, zb], [-W / 2, 0, zb]],
-                                  [0, 1, 0], PPM_FLOOR, 'floor', lights, placed, bench, room_dir, seed)); seed += 10
+                                  [0, 1, 0], PPM_FLOOR, 'floor', lights, lamps, placed, bench, room_dir, seed)); seed += 10
     ceil_rad = radiance(np.zeros((1, 3)) + [0, H, -L / 2], np.array([0, -1.0, 0]), ALB['ceiling'], [])
     gallery = dict(
         room=dict(w=W, h=H, l=L),
         lighting=dict(exposure=EXPOSURE, lightColor=LIGHT_COL.round(5).tolist(), hemiSky=HEMI_SKY.tolist(),
-                      hemiGround=HEMI_GROUND.round(5).tolist(), lights=lights,
+                      hemiGround=HEMI_GROUND.round(5).tolist(), lights=lights, lamps=lamps,
                       albedo={k: v.round(5).tolist() for k, v in ALB.items()}),
         ceiling=dict(color=aces(ceil_rad)[0].round(5).tolist()),
         surfaces=surfaces,
         photos=[{k: p[k] for k in ('id', 'title', 'sub', 'grey', 'src1024', 'src2048', 'w', 'h', 'wall', 'pos',
                                    'normal', 'size', 'mat', 'frame', 'hero')} for p in placed],
         bench=bench,
-        rails=[dict(x=x, z0=-0.5, z1=-L + 0.5) for x in (-(W / 2 - 1.55), W / 2 - 1.55)],
+        rails=[],
         titleWall=dict(pos=[0, 2.15, -0.004], size=[5.2, 1.95]),
         start=dict(pos=[0, 1.6, -1.3], yaw=0),
     )

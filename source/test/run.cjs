@@ -8,7 +8,7 @@ const { chromium, devices } = require('/opt/node-tools/node_modules/playwright')
 const root = path.resolve(__dirname, '..', 'dist');
 const out = path.resolve(__dirname, 'out');
 fs.mkdirSync(out, { recursive: true });
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain', '.mp3': 'audio/mpeg' };
 const srv = http.createServer((req, res) => {
   let u = decodeURIComponent(req.url.split('?')[0]);
   if (u.endsWith('/')) u += 'index.html';
@@ -62,6 +62,24 @@ async function desktop(browser) {
   await page.keyboard.press('Enter');
   await wait(1200);
   await page.screenshot({ path: path.join(out, 'd2-entered.png') });
+  const musicState = () => page.evaluate(() => {
+    const m = window.__gallery.music, b = document.querySelector('#music');
+    return m.audio ? { playing: !m.audio.paused, volume: +m.audio.volume.toFixed(2), button: !b.hidden, pressed: b.getAttribute('aria-pressed') } : { none: true };
+  });
+  const m0 = await musicState();
+  console.log('music after Enter', JSON.stringify(m0));
+  if (!m0.none) await checkMusic();
+
+  async function checkMusic() {
+    await wait(4000);
+    console.log('music after fade-in', JSON.stringify(await musicState()));
+    await page.keyboard.press('KeyM');
+    await wait(900);
+    console.log('music after M', JSON.stringify(await musicState()));
+    await page.click('#music');
+    await wait(600);
+    console.log('music after button', JSON.stringify(await musicState()));
+  }
   await page.keyboard.down('ArrowUp');
   await wait(2500);
   await page.keyboard.up('ArrowUp');

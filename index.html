@@ -57,6 +57,12 @@ kbd{display:inline-flex;align-items:center;justify-content:center;width:30px;hei
 .insta a{color:var(--ink)}
 #mark{position:fixed;z-index:1;left:max(24px,env(safe-area-inset-left,0px));top:max(22px,env(safe-area-inset-top,0px));margin:0;font-size:12px;line-height:16px;font-weight:600;letter-spacing:.28em;text-transform:uppercase;color:#dcdbd7;opacity:0;transition:opacity .6s .3s;pointer-events:none;text-shadow:0 0 10px rgba(0,0,0,.85)}
 .walking #mark{opacity:1}
+#music{position:fixed;z-index:1;right:max(14px,env(safe-area-inset-right,0px));top:max(8px,env(safe-area-inset-top,0px));width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(12,12,13,.55);color:#dcdbd7;cursor:pointer;opacity:0;transition:opacity .6s .3s,background .2s}
+.walking #music{opacity:1}
+#music:hover{background:rgba(255,255,255,.1)}
+#music:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#music .i-off,#music.off .i-on{display:none}
+#music.off .i-off{display:block}
 #hint{position:fixed;z-index:1;left:50%;bottom:max(28px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);margin:0;display:flex;align-items:center;gap:12px;padding:8px 16px 8px 8px;border-radius:999px;background:rgba(12,12,13,.72);border:1px solid rgba(255,255,255,.14);font-size:14px;white-space:nowrap;transition:opacity .8s}
 #pad{position:fixed;z-index:1;left:50%;bottom:calc(40px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #pad .row{display:flex;gap:8px}
@@ -79,7 +85,7 @@ body:has(#fallback:not([hidden])){overflow:auto}
 body:has(#fallback:not([hidden])) #start{position:relative;min-height:100%;justify-content:flex-start;padding-top:64px;padding-bottom:40px}
 body:has(#fallback:not([hidden])) .insta{position:static;margin-top:40px}
 @media (max-width:600px){.name{font-size:12px;margin-bottom:14px}.sub{font-size:16px}#enter{margin-top:32px}}
-@media (prefers-reduced-motion:reduce){#start,#mark,#hint,#pad-hint,#progress,#caption{transition:none}}
+@media (prefers-reduced-motion:reduce){#start,#mark,#music,#hint,#pad-hint,#progress,#caption{transition:none}}
 </style>
 </head>
 <body>
@@ -95,6 +101,7 @@ body:has(#fallback:not([hidden])) .insta{position:static;margin-top:40px}
 <p class="insta">Instagram <a href="https://www.instagram.com/hlq_photos/" rel="me">@hlq_photos</a></p>
 </section>
 <p id="mark" aria-hidden="true">Ha Lam Quan</p>
+<button id="music" type="button" hidden aria-pressed="false" aria-label="Turn the music on" title="Music: Chopin, Nocturne Op. 9 No. 2. Recording by Musopen, public domain (CC0)."><svg class="i-on" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12"/></svg><svg class="i-off" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M16 9.5l5 5"/><path d="M21 9.5l-5 5"/></svg></button>
 <p id="hint" hidden><span class="kbds" aria-hidden="true"><kbd><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></kbd><kbd><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></svg></kbd><kbd><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></kbd><kbd><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg></kbd></span>Up walks, down steps back, left and right turn</p>
 <p id="pad-hint" hidden>Tap and hold the arrows to walk</p>
 <p id="caption" aria-live="polite"><span id="cap-title"></span><span id="cap-sub"></span></p>
@@ -107,7 +114,7 @@ body:has(#fallback:not([hidden])) .insta{position:static;margin-top:40px}
 </div>
 </div>
 <noscript><p style="position:fixed;bottom:16px;left:16px;right:16px;margin:0;color:#c4c3bf">This gallery needs JavaScript to show the room.</p></noscript>
-<script>window.SITE={"name": "Ha Lam Quan", "title": "", "subtitle": "", "instagram": "@hlq_photos"};</script>
+<script>window.SITE={"name": "Ha Lam Quan", "title": "", "subtitle": "", "instagram": "@hlq_photos", "music": ""};</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

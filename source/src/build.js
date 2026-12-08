@@ -28,6 +28,18 @@ function colorize(geo, shade, albedo) {
   return geo;
 }
 
+// Satin black metal: the room light, plus a soft sheen along the side that faces up and into the room.
+function colorizeMetal(geo, shade, albedo, sheen, k) {
+  colorize(geo, shade, albedo);
+  const nor = geo.attributes.normal, col = geo.attributes.color;
+  for (let i = 0; i < nor.count; i++) {
+    const d = Math.max(0, nor.getX(i) * sheen.x + nor.getY(i) * sheen.y + nor.getZ(i) * sheen.z);
+    const s = k * d ** 6;
+    col.setXYZ(i, col.getX(i) + s, col.getY(i) + s, col.getZ(i) + s);
+  }
+  return geo;
+}
+
 function placed(geo, matrix) {
   geo.applyMatrix4(matrix);
   return geo;
@@ -87,8 +99,8 @@ export function buildRoom({ g, site, renderer, scene, roomTextures, photoSet }) 
     const depth = 0.04, fw = p.frame;
     const ow = pw + 2 * p.mat, oh = ph + 2 * p.mat;
 
-    mats.push(colorize(placed(new THREE.BoxGeometry(ow, oh, depth, 8, 8, 1).translate(0, 0, depth / 2 + 0.004), m), shade, alb.mat));
-    // White frame. The bars are cut into short pieces so the spotlight's fall-off shows along them.
+    mats.push(colorize(placed(new THREE.BoxGeometry(ow, oh, depth, 8, 16, 1).translate(0, 0, depth / 2 + 0.004), m), shade, alb.mat));
+    // White frame. The bars are cut into short pieces so the lamp's fall-off shows along them.
     const segs = (len) => Math.max(4, Math.ceil(len / 0.1));
     const fd = depth + 0.008, fz = depth / 2 + 0.006;
     const bars = [
@@ -115,11 +127,37 @@ export function buildRoom({ g, site, renderer, scene, roomTextures, photoSet }) 
     labels.push(placed(label, m));
   });
 
-  // Track rails, light fittings and their stems.
-  for (const r of g.rails) {
-    const len = Math.abs(r.z1 - r.z0);
-    props.push(colorize(new THREE.BoxGeometry(0.05, 0.035, len).translate(r.x, H - 0.02, (r.z0 + r.z1) / 2), shade, alb.frame));
+  // Picture lamps: wall plate, arm, hood and the glowing strip under the hood. The lamp's own
+  // light never falls on its outside, so these are coloured by the room light alone.
+  const shadeFitting = makeShader({ ...g.lighting, lamps: [] });
+  const lampAlb = alb.lamp || alb.can;
+  const up = new THREE.Vector3(0, 1, 0);
+  for (const lamp of g.lighting.lamps || []) {
+    const n = new THREE.Vector3(...lamp.n), al = new THREE.Vector3(...lamp.along);
+    // local frame: x along the lamp, y up, z out of the wall; origin at the hood centre
+    const m = new THREE.Matrix4().makeBasis(al, up, n).setPosition(...lamp.c);
+    const R = 0.027, len = lamp.len, off = lamp.off;
+    const sheen = up.clone().multiplyScalar(0.6).addScaledVector(n, 0.8).normalize();
+    const metal = (geo) => props.push(colorizeMetal(placed(geo, m), shadeFitting, lampAlb, sheen, 0.05));
+    metal(new THREE.CylinderGeometry(R, R, len, 28, 1, false).rotateZ(Math.PI / 2));
+    const arms = len >= 1.0 ? [-0.3 * len, 0.3 * len] : [0];
+    for (const x of arms) {
+      const root = new THREE.Vector3(x, 0.13, -off + 0.012), tip = new THREE.Vector3(x, 0.012, -0.018);
+      const dir = tip.clone().sub(root), armLen = dir.length();
+      const arm = new THREE.CylinderGeometry(0.0065, 0.0065, armLen, 10, 1, true);
+      arm.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir.normalize()));
+      arm.translate(...root.clone().add(tip).multiplyScalar(0.5).toArray());
+      metal(arm);
+      metal(new THREE.BoxGeometry(0.055, 0.1, 0.012).translate(x, 0.13, -off + 0.006));
+      metal(new THREE.SphereGeometry(0.011, 12, 8).translate(x, 0.012, -0.018));
+    }
+    // the strip of light faces down and a little towards the print
+    const strip = new THREE.PlaneGeometry(len - 0.012, 0.02).rotateX(Math.PI / 2 + 0.2);
+    strip.translate(0, -(R + 0.0008) * Math.cos(0.2), -(R + 0.0008) * Math.sin(0.2));
+    lenses.push(placed(strip, m));
   }
+
+  // Ceiling spots (title wall, bench) on short stems.
   for (const l of g.lighting.lights) {
     if (!l.fixture) continue;
     o.position.set(...l.p);
@@ -132,6 +170,7 @@ export function buildRoom({ g, site, renderer, scene, roomTextures, photoSet }) 
     lenses.push(placed(new THREE.CircleGeometry(0.04, 20).translate(0, 0, 0.03), m));
     const stemLen = H - 0.02 - l.p[1];
     props.push(colorize(new THREE.CylinderGeometry(0.008, 0.008, stemLen, 8).translate(l.p[0], l.p[1] + stemLen / 2, l.p[2]), shade, alb.frame));
+    props.push(colorize(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 20).translate(l.p[0], H - 0.01, l.p[2]), shade, alb.frame));
   }
 
   // Bench.

@@ -3,6 +3,7 @@ import { buildRoom, OVERLAY_LAYER } from './build.js';
 import { PhotoSet, loadImage } from './photos.js';
 import { waitForFonts } from './text.js';
 import { Controls } from './controls.js';
+import { setupMusic } from './music.js';
 
 const $ = (s) => document.querySelector(s);
 const site = window.SITE || {};
@@ -165,9 +166,11 @@ async function main() {
   enter.textContent = 'Enter the gallery';
   window.__galleryReady = true;
 
+  const music = setupMusic(site.music, $('#music'));
   const go = () => {
     if (document.body.classList.contains('walking')) return;
     document.body.classList.add('walking');
+    music.start();
     $('#start').setAttribute('aria-hidden', 'true');
     controls.enabled = true;
     if (touch) {
@@ -189,11 +192,13 @@ async function main() {
     if (!document.body.classList.contains('walking') && (e.code === 'ArrowUp' || e.code === 'Enter') && !enter.disabled) {
       e.preventDefault();
       go();
+    } else if (document.body.classList.contains('walking') && e.code === 'KeyM' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      music.toggle();
     }
   });
   controls.bindKeys(window);
   controls.bindButtons($('#pad'));
-  window.__gallery = { controls, camera, renderer, scene, go, render: () => { dirty = true; } };
+  window.__gallery = { controls, camera, renderer, scene, go, music, render: () => { dirty = true; } };
 }
 
 main().catch((e) => {
