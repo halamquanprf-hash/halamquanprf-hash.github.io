@@ -142,6 +142,19 @@ async function views(browser) {
   await s.ctx.close();
 }
 
+async function title(browser) {
+  const s = await open(browser, { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 }, 'title');
+  const { page } = s;
+  await ready(page);
+  await page.evaluate(() => window.__gallery.go());
+  await teleport(page, 0, -7, Math.PI);
+  await wait(2500);
+  await settle(page, 500);
+  await page.screenshot({ path: path.join(out, 't1-title-wall.png') });
+  console.log(s.log.join('\n') || 'no console errors');
+  await s.ctx.close();
+}
+
 async function phone(browser) {
   const s = await open(browser, { ...devices['iPhone 13'] }, 'phone');
   const { page } = s;
@@ -211,7 +224,7 @@ srv.listen(0, '127.0.0.1', async () => {
   const run = which.length ? which : ['desktop', 'views', 'phone', 'fallback'];
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-proxy-server'] });
   try {
-    for (const k of run) await ({ desktop, views, phone, fallback, share })[k](browser);
+    for (const k of run) await ({ desktop, views, phone, fallback, share, title })[k](browser);
   } catch (e) {
     console.log('FAILED', e.message);
   }

@@ -1,11 +1,11 @@
 {
-  "name": "Your Name",
-  "title": "Exhibition title",
+  "name": "Ha Lam Quan",
+  "title": "",
   "subtitle": "Black-and-white photographs",
-  "instagram": "@yourhandle",
-  "instagramUrl": "",
-  "pageTitle": "Dark Room Gallery",
-  "description": "A walk-through gallery of black-and-white photographs. Each print has its own light; walk the room with the arrow keys.",
+  "instagram": "@hlq_photos",
+  "instagramUrl": "https://www.instagram.com/hlq_photos/",
+  "pageTitle": "Ha Lam Quan · Black-and-white photographs",
+  "description": "A walk-through gallery of black-and-white photographs by Ha Lam Quan. Each print has its own light. Walk the room with the arrow keys.",
   "shareImage": "share.jpg",
   "siteUrl": "https://halamquanprf-hash.github.io"
 }

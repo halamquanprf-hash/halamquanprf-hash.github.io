@@ -13,9 +13,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_ITEMS = ['src', 'tools', 'site.json', 'package.json', 'package-lock.json', 'README.md']
-README = """# {name}: {title}
+README = """# {heading}
 
-A walk-through gallery of black-and-white photographs. Open {where} and walk the room with the arrow keys, or the on-screen arrows on a phone.
+A walk-through gallery of black-and-white photographs by {name}. Open {where} and walk the room with the arrow keys, or the on-screen arrows on a phone.{insta}
 
 The published site is the repository root. `source/` holds what builds it: `source/README.md` has the steps.
 Original photo files are kept offline; only resized web copies are published.
@@ -55,7 +55,9 @@ def main(repo):
     (repo / '.gitignore').write_text('node_modules/\nsource/photos_src/\nsource/dist/\nsource/test/out/\n.DS_Store\n')
     site = json.loads((ROOT / 'site.json').read_text())
     where = site.get('siteUrl') or 'the site'
-    (repo / 'README.md').write_text(README.format(name=site.get('name', ''), title=site.get('title', ''), where=where))
+    name, title = site.get('name', ''), (site.get('title') or '').strip()
+    insta = f"\n\nInstagram: [{site['instagram']}]({site['instagramUrl']})" if site.get('instagram') and site.get('instagramUrl') else ''
+    (repo / 'README.md').write_text(README.format(heading=f'{name}: {title}' if title else name, name=name, where=where, insta=insta))
     n = sum(1 for _ in repo.rglob('*') if '.git' not in _.parts and _.is_file())
     print(f'staged {n} files in {repo}')
 

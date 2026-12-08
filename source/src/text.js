@@ -77,13 +77,17 @@ export function titleWallTexture(site, aniso) {
     if (w < 1900) break;
     size -= 5;
   }
-  spaced(g, name, 1024, 280, size * 0.24);
-  fitFont(g, site.title || '', 400, 75, 1900);
-  g.fillText(site.title || '', 1024, 430);
+  const title = (site.title || '').trim();
+  // without an exhibition title the name and the line under it close up around the middle of the wall
+  spaced(g, name, 1024, title ? 280 : 355, size * 0.24);
+  if (title) {
+    fitFont(g, title, 400, 75, 1900);
+    g.fillText(title, 1024, 430);
+  }
   const line = [site.subtitle, site.instagram ? `Instagram ${site.instagram}` : ''].filter(Boolean).join('  ·  ');
   fitFont(g, line, 400, 42, 1900);
   g.globalAlpha = 0.6;
-  g.fillText(line, 1024, 560);
+  g.fillText(line, 1024, title ? 560 : 470);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = aniso;

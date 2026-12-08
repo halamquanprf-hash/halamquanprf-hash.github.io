@@ -38,7 +38,9 @@ def main():
         'description': esc(site.get('description', '')),
         'share_image': esc(share),
         'name': esc(site.get('name')),
-        'title': esc(site.get('title')),
+        # with an exhibition title the name sits small above it; without one the name is the heading
+        'name_line': f'<p class="name">{esc(site.get("name"))}</p>\n' if (site.get('title') or '').strip() else '',
+        'heading': esc((site.get('title') or '').strip() or site.get('name')),
         'subtitle': esc(site.get('subtitle')),
         'instagram_html': insta,
         'site_json': json.dumps(public, ensure_ascii=False).replace('</', '<\\/'),
